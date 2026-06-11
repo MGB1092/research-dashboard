@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>리서치 대시보드</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg:      #0b0f1a;
+  --surface: #111827;
+  --border:  #1e2d45;
+  --accent:  #f59e0b;
+  --accent2: #3b82f6;
+  --up:      #34d399;
+  --down:    #f87171;
+  --text:    #e2e8f0;
+  --muted:   #64748b;
+  --panel:   #0f172a;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top:    env(safe-area-inset-top, 0px);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%; overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans KR', sans-serif;
+  font-size: 14px;
+}
+
+/* ── TOP HEADER ── */
+.top-bar {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: calc(52px + var(--safe-top));
+  padding-top: var(--safe-top);
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  justify-content: space-between;
+  padding-left: 16px; padding-right: 16px;
+  z-index: 100;
+}
+.logo {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 14px; font-weight: 500; color: var(--accent);
+  display: flex; align-items: center; gap: 7px;
+}
+.logo-dot { width: 7px; height: 7px; background: var(--accent); border-radius: 50%; }
+.api-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 6px 12px; border-radius: 20px;
+  background: var(--surface); border: 1px solid var(--border);
+  font-size: 11px; color: var(--muted); cursor: pointer;
+  font-family: inherit;
+}
+.api-btn .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.api-btn.connected .dot { background: var(--up); }
+.api-btn.connected { color: var(--text); }
+
+/* ── BOTTOM NAV ── */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: calc(56px + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  display: flex; z-index: 100;
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 3px; cursor: pointer;
+  color: var(--muted); font-size: 10px; font-weight: 500;
+  transition: color .15s;
+  padding-bottom: 2px;
+}
+.nav-item.active { color: var(--accent2); }
+.nav-item svg { width: 22px; height: 22px; }
+
+/* ── PAGE CONTAINER ── */
+.pages {
+  position: fixed;
+  top: calc(52px + var(--safe-top));
+  bottom: calc(56px + var(--safe-bottom));
+  left: 0; right: 0;
+  overflow: hidden;
+}
+.page {
+  position: absolute; inset: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  display: none;
+}
+.page.active { display: block; }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 3px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ══════════════════════════════════
+   PAGE 1 — 종목 목록
+══════════════════════════════════ */
+.search-wrap {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  position: sticky; top: 0; z-index: 10;
+}
+.search-row {
+  display: flex; gap: 8px;
+}
+.search-input {
+  flex: 1; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); padding: 10px 14px;
+  font-family: inherit; font-size: 14px;
+  outline: none;
+}
+.search-input:focus { border-color: var(--accent2); }
+.search-input::placeholder { color: var(--muted); }
+.search-btn {
+  padding: 10px 16px; border-radius: 8px;
+  background: var(--accent2); color: #fff;
+  border: none; font-family: inherit; font-size: 13px;
+  font-weight: 500; cursor: pointer;
+}
+
+.stock-item {
+  display: flex; align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer; active-state: opacity .1;
+  gap: 12px;
+}
+.stock-item:active { background: rgba(59,130,246,.1); }
+.stock-item.active { background: rgba(59,130,246,.08); border-left: 3px solid var(--accent2); }
+.stock-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.stock-code { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); }
+.stock-name { font-size: 15px; font-weight: 500; }
+.stock-right { text-align: right; flex-shrink: 0; }
+.stock-price { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500; }
+.stock-chg { font-size: 12px; font-family: 'IBM Plex Mono', monospace; }
+.up   { color: var(--up); }
+.down { color: var(--down); }
+.flat { color: var(--muted); }
+
+/* ══════════════════════════════════
+   PAGE 2 — 종목 상세 + 리포트 목록
+══════════════════════════════════ */
+.detail-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 16px;
+}
+.detail-name-row {
+  display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px;
+}
+.detail-name { font-size: 18px; font-weight: 600; }
+.detail-code { font-size: 12px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+
+.stats-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.stat-box {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 12px;
+}
+.stat-lbl { font-size: 10px; color: var(--muted); letter-spacing: .05em; margin-bottom: 4px; }
+.stat-val { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500; }
+.stat-sub-sm { font-size: 11px; margin-top: 2px; }
+
+.filter-strip {
+  display: flex; gap: 6px; padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  overflow-x: auto;
+  position: sticky; top: 0; z-index: 5;
+}
+.filter-strip::-webkit-scrollbar { display: none; }
+.chip {
+  padding: 5px 14px; border-radius: 20px; white-space: nowrap;
+  font-size: 12px; font-weight: 500; cursor: pointer;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--muted); font-family: inherit; flex-shrink: 0;
+}
+.chip.active { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+
+.report-card {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.report-card:active { background: rgba(245,158,11,.07); }
+.report-card.selected { background: rgba(245,158,11,.06); border-left: 3px solid var(--accent); }
+.rc-top {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 5px;
+}
+.rc-firm { font-size: 11px; color: var(--accent); font-weight: 600; }
+.rc-date { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+.rc-title { font-size: 14px; font-weight: 500; line-height: 1.4; margin-bottom: 7px; }
+.rc-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+.tag {
+  font-size: 10px; padding: 2px 7px; border-radius: 3px;
+  border: 1px solid var(--border); color: var(--muted);
+  font-family: 'IBM Plex Mono', monospace;
+}
+.tag.buy  { border-color: rgba(52,211,153,.4); color: var(--up); background: rgba(52,211,153,.07); }
+.tag.sell { border-color: rgba(248,113,113,.4); color: var(--down); background: rgba(248,113,113,.07); }
+.tag.hold { border-color: rgba(245,158,11,.4); color: var(--accent); background: rgba(245,158,11,.07); }
+
+/* ══════════════════════════════════
+   PAGE 3 — 리포트 상세
+══════════════════════════════════ */
+.report-detail { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+.rd-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px;
+}
+.rd-firm-row {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 8px;
+}
+.rd-firm { font-size: 11px; color: var(--accent); font-weight: 600; letter-spacing: .04em; }
+.rd-date { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+.rd-title { font-size: 15px; font-weight: 600; line-height: 1.45; margin-bottom: 12px; }
+.rd-meta {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
+}
+.rd-meta-box {
+  background: var(--panel); border-radius: 7px; padding: 9px 11px;
+}
+.rd-meta-lbl { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+.rd-meta-val { font-size: 14px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; }
+
+.link-btn {
+  display: flex; align-items: center; justify-content: center;
+  gap: 8px; padding: 13px 16px; border-radius: 9px;
+  text-decoration: none; font-size: 14px; font-weight: 600;
+  cursor: pointer; border: none; font-family: inherit;
+  width: 100%; margin-bottom: 8px;
+}
+.link-btn-primary { background: var(--accent); color: #0b0f1a; }
+.link-btn-secondary {
+  background: transparent; color: var(--text);
+  border: 1px solid var(--border);
+}
+.link-note {
+  font-size: 11px; color: var(--muted); line-height: 1.65;
+  padding: 10px 12px;
+  background: rgba(255,255,255,.03);
+  border-radius: 6px; border-left: 2px solid var(--border);
+  margin-top: 4px;
+}
+
+/* AI 요약 */
+.ai-header {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 12px;
+}
+.ai-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.ai-gen-btn {
+  padding: 6px 14px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--bg);
+  color: var(--text); font-family: inherit; font-size: 12px;
+  cursor: pointer;
+}
+.ai-content { font-size: 13px; color: var(--muted); line-height: 1.8; min-height: 50px; }
+
+/* empty / placeholder */
+.empty {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 8px; padding: 48px 20px; text-align: center;
+  color: var(--muted);
+}
+.empty-icon { font-size: 36px; opacity: .3; }
+.empty-text { font-size: 14px; }
+.empty-sub  { font-size: 12px; opacity: .6; }
+
+/* back button */
+.back-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 10px 16px; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer; color: var(--accent2); font-size: 13px;
+  font-weight: 500; position: sticky; top: 0; z-index: 5;
+}
+.back-btn:active { background: rgba(59,130,246,.08); }
+
+/* spinner */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--accent2);
+  animation: spin .8s linear infinite; flex-shrink: 0; display: inline-block;
+}
+
+/* ══════════════════════════════════
+   MODAL
+══════════════════════════════════ */
+.modal-backdrop {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.75); z-index: 200;
+  align-items: flex-end; justify-content: center;
+  padding-bottom: var(--safe-bottom);
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 18px 18px 0 0; padding: 20px 20px 28px;
+  width: 100%; max-width: 480px;
+}
+.modal-handle {
+  width: 36px; height: 4px; background: var(--border);
+  border-radius: 2px; margin: 0 auto 16px;
+}
+.modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+.modal p  { font-size: 12px; color: var(--muted); margin-bottom: 16px; line-height: 1.6; }
+.modal label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 5px; }
+.modal input {
+  width: 100%; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); padding: 11px 14px;
+  font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+  outline: none; margin-bottom: 12px;
+}
+.modal input:focus { border-color: var(--accent2); }
+.modal-actions { display: flex; gap: 10px; margin-top: 6px; }
+.btn-full {
+  flex: 1; padding: 13px; border-radius: 9px;
+  font-family: inherit; font-size: 14px; font-weight: 600;
+  cursor: pointer; border: none;
+}
+.btn-cancel { background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+.btn-connect { background: var(--accent); color: #0b0f1a; }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: calc(70px + var(--safe-bottom)); left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 11px 18px;
+  font-size: 13px; z-index: 300; white-space: nowrap;
+  opacity: 0; transition: all .3s; pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.success { border-color: var(--up); }
+.toast.error   { border-color: var(--down); }
+
+/* report count badge */
+.count-badge {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; color: var(--accent);
+  background: rgba(245,158,11,.12);
+  padding: 2px 8px; border-radius: 10px;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div class="logo"><div class="logo-dot"></div>RESEARCH DESK</div>
+  <button class="api-btn" id="apiBadge" onclick="openModal()">
+    <div class="dot"></div>
+    <span id="apiBadgeText">KIS API</span>
+  </button>
+</div>
+
+<!-- PAGES -->
+<div class="pages">
+
+  <!-- PAGE 1: 종목 목록 -->
+  <div class="page active" id="page-stocks">
+    <div class="search-wrap">
+      <div class="search-row">
+        <input class="search-input" id="searchInput" type="text"
+          placeholder="종목명 또는 코드 검색"
+          onkeydown="if(event.key==='Enter')searchStock()"
+          oninput="searchStock()">
+      </div>
+    </div>
+    <div id="stockList"></div>
+  </div>
+
+  <!-- PAGE 2: 종목 상세 + 리포트 목록 -->
+  <div class="page" id="page-reports">
+    <div class="back-btn" onclick="goPage('stocks')">
+      ← 종목 목록
+    </div>
+
+    <!-- 종목 요약 -->
+    <div class="detail-header">
+      <div class="detail-name-row">
+        <span class="detail-name" id="d-name">—</span>
+        <span class="detail-code" id="d-code">—</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-lbl">현재가</div>
+          <div class="stat-val" id="d-price">—</div>
+          <div class="stat-sub-sm flat" id="d-change">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">컨센서스 목표가</div>
+          <div class="stat-val" id="d-target">—</div>
+          <div class="stat-sub-sm" id="d-upside">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">투자의견</div>
+          <div class="stat-val" id="d-opinion" style="font-family:inherit;font-size:15px">—</div>
+          <div class="stat-sub-sm flat" id="d-rcount">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">최신 리포트</div>
+          <div class="stat-val" id="d-latest-firm" style="font-family:inherit;font-size:13px">—</div>
+          <div class="stat-sub-sm flat" id="d-latest-date">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 필터 -->
+    <div class="filter-strip">
+      <button class="chip active" onclick="filterReports('전체',this)">전체</button>
+      <button class="chip" onclick="filterReports('매수',this)">매수</button>
+      <button class="chip" onclick="filterReports('보유',this)">보유</button>
+      <button class="chip" onclick="filterReports('매도',this)">매도</button>
+      <span class="count-badge" id="reportCount" style="margin-left:4px;align-self:center;">0건</span>
+    </div>
+
+    <div id="reportList"></div>
+  </div>
+
+  <!-- PAGE 3: 리포트 상세 -->
+  <div class="page" id="page-detail">
+    <div class="back-btn" onclick="goPage('reports')">
+      ← 리포트 목록
+    </div>
+    <div class="report-detail" id="reportDetailContent">
+      <div class="empty">
+        <div class="empty-icon">📄</div>
+        <div class="empty-text">리포트를 선택하세요</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <div class="nav-item active" id="nav-stocks" onclick="goPage('stocks')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
+      <polyline points="9 22 9 12 15 12 15 22"/>
+    </svg>
+    종목
+  </div>
+  <div class="nav-item" id="nav-reports" onclick="goPage('reports')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="16" y1="13" x2="8" y2="13"/>
+      <line x1="16" y1="17" x2="8" y2="17"/>
+    </svg>
+    리포트
+  </div>
+  <div class="nav-item" id="nav-detail" onclick="goPage('detail')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="8"/>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    상세
+  </div>
+</nav>
+
+<!-- KIS API 모달 -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3>KIS API 연결</h3>
+    <p>한국투자증권 KIS Developers에서 발급받은 APP Key와 Secret을 입력하세요.</p>
+    <label>APP Key</label>
+    <input type="text" id="inputAppKey" placeholder="Pa0knAM6JLAj...">
+    <label>APP Secret</label>
+    <input type="password" id="inputAppSecret" placeholder="V9J3YGPE5q2Z...">
+    <label>계좌번호 (선택)</label>
+    <input type="text" id="inputAccount" placeholder="50123456-01">
+    <div class="modal-actions">
+      <button class="btn-full btn-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-full btn-connect" onclick="saveApiKey()">연결</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ──
+let kisConfig = { appKey:'', appSecret:'', account:'', token:'' };
+let selectedStock = null;
+let selectedReport = null;
+let allReports = [];
+let currentFilter = '전체';
+let currentPage = 'stocks';
+
+// ── DATA ──
+const WATCHLIST = [
+  { code:'005930', name:'삼성전자',          price:82400,  change:+1.23 },
+  { code:'000660', name:'SK하이닉스',        price:198500, change:-0.75 },
+  { code:'035420', name:'NAVER',             price:175000, change:+2.10 },
+  { code:'051910', name:'LG화학',            price:312500, change:-1.44 },
+  { code:'005380', name:'현대차',            price:241000, change:+0.84 },
+  { code:'035720', name:'카카오',            price:41850,  change:-0.36 },
+  { code:'068270', name:'셀트리온',          price:182000, change:+3.20 },
+  { code:'207940', name:'삼성바이오로직스',  price:896000, change:-0.56 },
+];
+
+const MOCK_REPORTS = {
+  '005930': [
+    { id:1, firm:'미래에셋증권', date:'2025-06-09',
+      title:'2Q25 실적 모멘텀 본격화 — HBM3E 출하 가속',
+      opinion:'매수', target:95000,
+      naverUrl:'https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=005930',
+      tags:['반도체','HBM','2Q25'] },
+    { id:2, firm:'키움증권', date:'2025-06-05',
+      title:'메모리 가격 반등, 하반기 실적 재평가 구간',
+      opinion:'매수', target:92000,
+      naverUrl:'https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=005930',
+      tags:['DRAM','하반기전망'] },
+    { id:3, firm:'한국투자증권', date:'2025-05-28',
+      title:'1Q25 Review: 우려보다 양호한 수익성',
+      opinion:'매수', target:90000,
+      naverUrl:'https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=005930',
+      tags:['1Q25','실적리뷰'] },
+    { id:4, firm:'NH투자증권', date:'2025-05-15',
+      title:'파운드리 적자 축소 — 전환점 도래',
+      opinion:'보유', target:83000,
+      naverUrl:'https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=005930',
+      tags:['파운드리','중립'] },
+  ],
+  '000660': [
+    { id:5, firm:'삼성증권', date:'2025-06-10',
+      title:'HBM4 퀄 통과 임박 — 밸류에이션 재레이팅',
+      opinion:'매수', target:250000,
+      naverUrl:'https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=000660',
+      tags:['HBM4','AI서버'] },
+    { id:6, firm:'대신증권', date:'2025-06-02',
+      title:'NVIDIA CoWoS 공급 확대, 수혜 지속',
+      opinion:'매수', target:235000,
+      naverUrl:'https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=000660',
+      tags:['NVIDIA','CoWoS'] },
+  ],
+  '035420': [
+    { id:7, firm:'신한투자증권', date:'2025-06-08',
+      title:'광고 매출 회복세 + 커머스 수익성 개선',
+      opinion:'매수', target:210000,
+      naverUrl:'https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=035420',
+      tags:['광고','커머스'] },
+    { id:8, firm:'하나증권', date:'2025-05-20',
+      title:'AI 검색 전환 리스크 vs 클라우드 성장',
+      opinion:'보유', target:185000,
+      naverUrl:'https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=035420',
+      tags:['AI검색','클라우드'] },
+  ],
+  '051910': [
+    { id:9, firm:'KB증권', date:'2025-06-07',
+      title:'배터리 소재 업황 저점 통과, 하반기 회복',
+      opinion:'매수', target:380000,
+      naverUrl:'https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=051910',
+      tags:['배터리','소재','하반기'] },
+  ],
+};
+
+// ── NAVIGATION ──
+function goPage(page) {
+  if (page === 'reports' && !selectedStock) {
+    showToast('먼저 종목을 선택하세요', 'error'); return;
+  }
+  if (page === 'detail' && !selectedReport) {
+    showToast('리포트를 선택하세요', 'error'); return;
+  }
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  document.getElementById('nav-'+page).classList.add('active');
+  currentPage = page;
+}
+
+// ── STOCK LIST ──
+function init() { renderStocks(WATCHLIST); }
+
+function searchStock() {
+  const q = document.getElementById('searchInput').value.trim();
+  const list = q
+    ? WATCHLIST.filter(s => s.name.includes(q) || s.code.includes(q))
+    : WATCHLIST;
+  renderStocks(list);
+}
+
+function renderStocks(list) {
+  const el = document.getElementById('stockList');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">검색 결과 없음</div></div>';
+    return;
+  }
+  el.innerHTML = list.map(s => {
+    const cls  = s.change > 0 ? 'up' : s.change < 0 ? 'down' : 'flat';
+    const sign = s.change > 0 ? '+' : '';
+    const act  = selectedStock?.code === s.code ? 'active' : '';
+    return `<div class="stock-item ${act}" onclick="selectStock('${s.code}')">
+      <div class="stock-left">
+        <div class="stock-code">${s.code}</div>
+        <div class="stock-name">${s.name}</div>
+      </div>
+      <div class="stock-right">
+        <div class="stock-price">${s.price.toLocaleString()}</div>
+        <div class="stock-chg ${cls}">${sign}${s.change}%</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectStock(code) {
+  selectedStock = WATCHLIST.find(s => s.code === code);
+  allReports = MOCK_REPORTS[code] || [];
+  currentFilter = '전체';
+  renderStocks(WATCHLIST);
+  updateDetailHeader();
+  renderReports();
+  goPage('reports');
+  if (kisConfig.token) fetchKisPrice(code);
+}
+
+// ── DETAIL HEADER ──
+function updateDetailHeader() {
+  const s = selectedStock;
+  const cls  = s.change > 0 ? 'up' : s.change < 0 ? 'down' : 'flat';
+  const sign = s.change > 0 ? '+' : '';
+
+  document.getElementById('d-name').textContent  = s.name;
+  document.getElementById('d-code').textContent  = s.code;
+  document.getElementById('d-price').textContent = s.price.toLocaleString() + '원';
+  const chgEl = document.getElementById('d-change');
+  chgEl.textContent  = sign + s.change + '%';
+  chgEl.className    = 'stat-sub-sm ' + cls;
+
+  if (allReports.length) {
+    const avg    = Math.round(allReports.reduce((a,r) => a+r.target,0)/allReports.length);
+    const upside = (((avg - s.price)/s.price)*100).toFixed(1);
+    document.getElementById('d-target').textContent = avg.toLocaleString()+'원';
+    const upEl = document.getElementById('d-upside');
+    upEl.textContent = (upside>0?'+':'')+upside+'%';
+    upEl.className   = 'stat-sub-sm '+(upside>0?'up':'down');
+
+    const buyN = allReports.filter(r=>r.opinion==='매수').length;
+    const op   = buyN > allReports.length/2 ? '매수' : '보유';
+    const opEl = document.getElementById('d-opinion');
+    opEl.textContent = op;
+    opEl.className   = 'stat-val '+(op==='매수'?'up':'flat');
+    document.getElementById('d-rcount').textContent     = `리포트 ${allReports.length}건`;
+    document.getElementById('d-latest-firm').textContent = allReports[0].firm;
+    document.getElementById('d-latest-date').textContent = allReports[0].date;
+  } else {
+    ['d-target','d-upside','d-opinion','d-rcount','d-latest-firm','d-latest-date']
+      .forEach(id => document.getElementById(id).textContent = '—');
+    document.getElementById('d-rcount').textContent = '리포트 0건';
+  }
+}
+
+// ── REPORTS ──
+function filterReports(val, btn) {
+  currentFilter = val;
+  document.querySelectorAll('.chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderReports();
+}
+
+function renderReports() {
+  const list = currentFilter === '전체'
+    ? allReports
+    : allReports.filter(r => r.opinion === currentFilter);
+  document.getElementById('reportCount').textContent = list.length + '건';
+  const el = document.getElementById('reportList');
+  if (!list.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">리포트 없음</div></div>';
+    return;
+  }
+  el.innerHTML = list.map(r => {
+    const tc  = r.opinion==='매수'?'buy':r.opinion==='매도'?'sell':'hold';
+    const sel = selectedReport?.id === r.id ? 'selected' : '';
+    return `<div class="report-card ${sel}" onclick="selectReport(${r.id})">
+      <div class="rc-top">
+        <span class="rc-firm">${r.firm}</span>
+        <span class="rc-date">${r.date}</span>
+      </div>
+      <div class="rc-title">${r.title}</div>
+      <div class="rc-tags">
+        <span class="tag ${tc}">${r.opinion} ${r.target.toLocaleString()}</span>
+        ${r.tags.map(t=>`<span class="tag">${t}</span>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── REPORT DETAIL ──
+function selectReport(id) {
+  selectedReport = allReports.find(r => r.id === id);
+  renderReports();
+
+  const r = selectedReport;
+  const s = selectedStock;
+  const opColor = r.opinion==='매수'?'var(--up)':r.opinion==='매도'?'var(--down)':'var(--accent)';
+  const upside = (((r.target - s.price)/s.price)*100).toFixed(1);
+  const naverListUrl = `https://finance.naver.com/research/company_list.naver?searchType=reports&itemCode=${s.code}`;
+
+  document.getElementById('reportDetailContent').innerHTML = `
+    <!-- 메타 카드 -->
+    <div class="rd-card">
+      <div class="rd-firm-row">
+        <span class="rd-firm">${r.firm}</span>
+        <span class="rd-date">${r.date}</span>
+      </div>
+      <div class="rd-title">${r.title}</div>
+      <div class="rd-meta">
+        <div class="rd-meta-box">
+          <div class="rd-meta-lbl">투자의견</div>
+          <div class="rd-meta-val" style="color:${opColor}">${r.opinion}</div>
+        </div>
+        <div class="rd-meta-box">
+          <div class="rd-meta-lbl">목표주가</div>
+          <div class="rd-meta-val">${r.target.toLocaleString()}원</div>
+        </div>
+        <div class="rd-meta-box">
+          <div class="rd-meta-lbl">현재가</div>
+          <div class="rd-meta-val">${s.price.toLocaleString()}원</div>
+        </div>
+        <div class="rd-meta-box">
+          <div class="rd-meta-lbl">상승여력</div>
+          <div class="rd-meta-val" style="color:${upside>0?'var(--up)':'var(--down)'}">${upside>0?'+':''}${upside}%</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:16px;">
+        ${r.tags.map(t=>`<span class="tag">${t}</span>`).join('')}
+      </div>
+      <!-- 링크 버튼 -->
+      <a href="${r.naverUrl}" target="_blank" class="link-btn link-btn-primary">
+        📄 네이버 금융에서 리포트 열기
+      </a>
+      <a href="${naverListUrl}" target="_blank" class="link-btn link-btn-secondary">
+        🔍 ${s.name} 전체 리포트 목록
+      </a>
+      <div class="link-note">
+        ℹ️ 네이버 금융 PDF는 로그인 후 해당 페이지에서 직접 다운로드할 수 있습니다.
+      </div>
+    </div>
+
+    <!-- AI 요약 -->
+    <div class="rd-card">
+      <div class="ai-header">
+        <span class="ai-label">✨ AI 요약</span>
+        <button class="ai-gen-btn" id="aiBtn_${r.id}" onclick="generateAISummary(${r.id})">요약 생성</button>
+      </div>
+      <div class="ai-content" id="aiContent_${r.id}">
+        <span style="font-size:12px;opacity:.5;">버튼을 눌러 AI 요약을 생성하세요</span>
+      </div>
+    </div>
+  `;
+
+  goPage('detail');
+}
+
+// ── AI SUMMARY ──
+async function generateAISummary(rid) {
+  const r = allReports.find(x => x.id === rid);
+  const s = selectedStock;
+  const btn = document.getElementById('aiBtn_'+rid);
+  const el  = document.getElementById('aiContent_'+rid);
+  btn.disabled = true; btn.textContent = '생성 중...';
+  el.innerHTML = `<div style="display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px;"><div class="spinner"></div> AI가 분석 중입니다...</div>`;
+
+  const prompt = `다음 증권사 리포트를 바탕으로 핵심 투자 포인트 3가지를 bullet로 요약하세요.
+종목: ${s.name}(${s.code}), 증권사: ${r.firm}, 날짜: ${r.date}
+제목: ${r.title}, 의견: ${r.opinion}, 목표가: ${r.target.toLocaleString()}원, 현재가: ${s.price.toLocaleString()}원, 키워드: ${r.tags.join(', ')}
+각 항목은 한 줄, 애널리스트 스타일, 마크다운 금지, bullet은 • 기호.`;
+
+  try {
+    const res  = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:400,
+        messages:[{ role:'user', content:prompt }] })
+    });
+    const data = await res.json();
+    const text = data.content?.[0]?.text || '요약 생성 실패';
+    el.innerHTML = text.split('\n').filter(l=>l.trim())
+      .map(l=>`<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);color:var(--text);font-size:13px;line-height:1.6;">${l}</div>`)
+      .join('');
+    btn.textContent = '✓ 완료'; btn.style.color='var(--up)';
+  } catch {
+    el.innerHTML = `<span style="color:var(--down);font-size:12px;">요약 생성 실패</span>`;
+    btn.disabled = false; btn.textContent = '다시 시도';
+  }
+}
+
+// ── KIS API ──
+async function fetchKisToken() {
+  try {
+    const res = await fetch('https://openapi.koreainvestment.com:9443/oauth2/tokenP', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ grant_type:'client_credentials',
+        appkey:kisConfig.appKey, appsecret:kisConfig.appSecret })
+    });
+    const d = await res.json();
+    if (d.access_token) { kisConfig.token = d.access_token; return true; }
+    return false;
+  } catch { return false; }
+}
+
+async function fetchKisPrice(code) {
+  if (!kisConfig.token) return;
+  try {
+    const res = await fetch(
+      `https://openapi.koreainvestment.com:9443/uapi/domestic-stock/v1/quotations/inquire-price?FID_COND_MRKT_DIV_CODE=J&FID_INPUT_ISCD=${code}`,
+      { headers: { authorization:`Bearer ${kisConfig.token}`,
+          appkey:kisConfig.appKey, appsecret:kisConfig.appSecret, tr_id:'FHKST01010100' } }
+    );
+    const d = await res.json();
+    if (d.output?.stck_prpr && selectedStock?.code === code) {
+      const price = parseInt(d.output.stck_prpr);
+      const rate  = parseFloat(d.output.prdy_ctrt);
+      document.getElementById('d-price').textContent = price.toLocaleString()+'원';
+      const el = document.getElementById('d-change');
+      el.textContent = (rate>0?'+':'')+rate+'% (실시간)';
+      el.className   = 'stat-sub-sm '+(rate>0?'up':rate<0?'down':'flat');
+      showToast('실시간 시세 반영', 'success');
+    }
+  } catch {}
+}
+
+// ── MODAL ──
+function openModal() {
+  document.getElementById('inputAppKey').value    = kisConfig.appKey;
+  document.getElementById('inputAppSecret').value = kisConfig.appSecret;
+  document.getElementById('inputAccount').value   = kisConfig.account;
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
+
+async function saveApiKey() {
+  const key  = document.getElementById('inputAppKey').value.trim();
+  const sec  = document.getElementById('inputAppSecret').value.trim();
+  const acct = document.getElementById('inputAccount').value.trim();
+  if (!key||!sec) { showToast('Key와 Secret을 입력하세요','error'); return; }
+  kisConfig.appKey=key; kisConfig.appSecret=sec; kisConfig.account=acct;
+  showToast('토큰 발급 중...','');
+  const ok = await fetchKisToken();
+  closeModal();
+  if (ok) {
+    document.getElementById('apiBadge').classList.add('connected');
+    document.getElementById('apiBadgeText').textContent = '연결됨';
+    showToast('KIS API 연결 성공','success');
+    if (selectedStock) fetchKisPrice(selectedStock.code);
+  } else {
+    showToast('연결 실패 — Key/Secret 확인','error');
+  }
+}
+
+// ── TOAST ──
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast show ${type}`;
+  clearTimeout(t._t);
+  t._t = setTimeout(()=>t.classList.remove('show'), 2800);
+}
+
+init();
+</script>
+</body>
+</html>
